@@ -1,0 +1,11 @@
+{
+  "name": "acdp-sample-app",
+  "version": "1.0.0",
+  "description": "Lightweight containerized sample web application deployed by ACDP",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/app.test.js"
+  },
+  "license": "MIT"
+}

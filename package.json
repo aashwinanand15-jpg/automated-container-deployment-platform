@@ -1,0 +1,28 @@
+{
+  "name": "automated-container-deployment-platform",
+  "version": "1.0.0",
+  "description": "Automated Container Deployment Platform (ACDP) - CBCA321 DevOps & MLOps End-to-End CI/CD Orchestrator",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --test tests/*.test.js",
+    "test:sample": "node --test sample-app/test/*.test.js",
+    "test:all": "node --test tests/*.test.js sample-app/test/*.test.js"
+  },
+  "keywords": [
+    "devops",
+    "docker",
+    "cicd",
+    "github-actions",
+    "container-deployment",
+    "cbca321"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
