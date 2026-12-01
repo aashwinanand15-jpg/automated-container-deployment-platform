@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ACDP — Automated Container Deployment Platform</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-alt: #1e293b;
+      --border: #263248;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --primary: #38bdf8;
+      --primary-strong: #0284c7;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(17, 24, 39, 0.92);
+      backdrop-filter: blur(8px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.04em;
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .brand span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .badges {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--muted);
+    }
+    .dot.ok { background: var(--success); box-shadow: 0 0 8px var(--success); }
+    .dot.warn { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+    .dot.err { background: var(--danger); }
+
+    main {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 22px 24px 48px;
+      display: grid;
+      gap: 20px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.05fr 1.35fr;
+      gap: 20px;
+    }
+    @media (max-width: 980px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+    }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .card-header h2 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.01em;
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .full { grid-column: 1 / -1; }
+    label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+    input {
+      width: 100%;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 14px;
+    }
+    button {
+      border: 1px solid transparent;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--text);
+      background: var(--panel-alt);
+      transition: transform 0.1s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+    button:hover:not(:disabled) { opacity: 0.92; transform: translateY(-1px); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary { background: var(--primary-strong); }
+    .btn-accent { background: #4f46e5; }
+    .btn-outline { background: transparent; border-color: var(--border); }
+    .btn-danger { background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+    /* Pipeline Stages */
+    .stages {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+    @media (max-width: 780px) {
+      .stages { grid-template-columns: repeat(2, 1fr); }
+    }
+    .stage-box {
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      position: relative;
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .stage-box.running {
+      border-color: var(--primary);
+      background: rgba(56, 189, 248, 0.08);
+    }
+    .stage-box.success {
+      border-color: rgba(16, 185, 129, 0.6);
+      background: rgba(16, 185, 129, 0.08);
+    }
+    .stage-box.failed {
+      border-color: rgba(239, 68, 68, 0.7);
+      background: rgba(239, 68, 68, 0.1);
+    }
+    .stage-step {
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+    }
+    .stage-name {
+      font-size: 14px;
+      font-weight: 700;
+      margin: 4px 0 6px;
+    }
+    .stage-status {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .status-pending { color: var(--muted); }
+    .status-running { color: var(--primary); }
+    .status-success { color: var(--success); }
+    .status-failed { color: var(--danger); }
+    .status-skipped { color: var(--muted); }
+
+    /* Containers */
+    .container-list {
+      display: grid;
+      gap: 12px;
+    }
+    .container-item {
+      background: #0b1222;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 15px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .container-meta {
+      display: grid;
+      gap: 4px;
+    }
+    .container-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+    }
+    .mono { font-family: var(--mono); font-size: 12px; }
+    .tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .tag.healthy { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); }
+    .tag.stopped { color: #fca5a5; border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.12); }
+    .tag.sim { color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.12); }
+    .tag.docker { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); background: rgba(56, 189, 248, 0.12); }
+
+    a.port-link {
+      color: var(--primary);
+      text-decoration: none;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    a.port-link:hover { text-decoration: underline; }
+
+    /* Logs */
+    .log-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      border-radius: 6px;
+      background: #0b1222;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+    .tab-btn.active {
+      background: var(--primary-strong);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .terminal {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      height: 300px;
+      overflow-y: auto;
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .log-line { white-space: pre-wrap; word-break: break-word; }
+    .log-ts { color: #64748b; }
+    .log-stage { color: #38bdf8; font-weight: 700; }
+    .log-warn { color: #fbbf24; }
+    .log-error { color: #f87171; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    tr.clickable:hover { background: rgba(255, 255, 255, 0.03); cursor: pointer; }
+    .empty { color: var(--muted); font-size: 13px; padding: 12px 0; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="logo">ACDP</div>
+      <div>
+        <h1>Automated Container Deployment Platform</h1>
+        <span>Git Pull → Build & Test → Docker Image → Live Container Service</span>
+      </div>
+    </div>
+    <div class="badges">
+      <div class="pill" id="runtimePill">
+        <span class="dot" id="runtimeDot"></span>
+        <span id="runtimeText">Checking runtime...</span>
+      </div>
+      <div class="pill" id="ssePill">
+        <span class="dot" id="sseDot"></span>
+        <span id="sseText">Connecting stream...</span>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Trigger Deployment</h2>
+            <div class="subtitle">Pull source from Git, run tests, build container & deploy</div>
+          </div>
+        </div>
+        <form id="deployForm" class="form-grid">
+          <div>
+            <label for="appName">Application Name</label>
+            <input id="appName" value="acdp-sample-app" required />
+          </div>
+          <div>
+            <label for="hostPort">Host Port</label>
+            <input id="hostPort" type="number" value="4000" min="1024" max="65535" required />
+          </div>
+          <div class="full">
+            <label for="repoUrl">Git Repository URL (or <code>local-sample</code>)</label>
+            <input id="repoUrl" value="local-sample" required />
+          </div>
+          <div>
+            <label for="branch">Branch</label>
+            <input id="branch" value="main" required />
+          </div>
+          <div>
+            <label for="containerPort">Container Port</label>
+            <input id="containerPort" type="number" value="3000" min="1" max="65535" required />
+          </div>
+          <div class="full btn-row">
+            <button type="submit" class="btn-primary" id="deployBtn">Deploy Now</button>
+            <button type="button" class="btn-accent" id="simulatePushBtn">Simulate Git Push &amp; Deploy</button>
+            <button type="button" class="btn-outline" id="webhookBtn">Trigger GitHub Webhook</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <h2>Pipeline Stage Progress</h2>
+            <div class="subtitle" id="activePipelineMeta">No deployment running yet — click Deploy Now to start.</div>
+          </div>
+        </div>
+        <div class="stages">
+          <div class="stage-box" id="stage-git">
+            <div class="stage-step">Stage 1</div>
+            <div class="stage-name">Git Pull</div>
+            <div class="stage-status status-pending" id="status-git">pending</div>
+          </div>
+          <div class="stage-box" id="stage-build">
+            <div class="stage-step">Stage 2</div>
+            <div class="stage-name">Build &amp; Test</div>
+            <div class="stage-status status-pending" id="status-build">pending</div>
+          </div>
+          <div class="stage-box" id="stage-docker">
+            <div class="stage-step">Stage 3</div>
+            <div class="stage-name">Docker Build</div>
+            <div class="stage-status status-pending" id="status-docker">pending</div>
+          </div>
+          <div class="stage-box" id="stage-deploy">
+            <div class="stage-step">Stage 4</div>
+            <div class="stage-name">Container Deploy</div>
+            <div class="stage-status status-pending" id="status-deploy">pending</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Managed Containers &amp; Live Health</h2>
+          <div class="subtitle">Monitors active containers, port bindings, and HTTP <code>/health</code> probes</div>
+        </div>
+        <button class="btn-outline btn-sm" id="refreshContainersBtn">Refresh Health</button>
+      </div>
+      <div id="containersList" class="container-list">
+        <div class="empty">No containers deployed yet.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Build &amp; Runtime Logs</h2>
+          <div class="subtitle" id="logsSubtitle">Streaming live deployment output</div>
+        </div>
+        <div class="tabs">
+          <button class="tab-btn active" id="tabPipelineBtn">Pipeline Logs</button>
+          <button class="tab-btn" id="tabRuntimeBtn">Container Runtime Logs</button>
+          <button class="btn-outline btn-sm" id="clearLogsBtn">Clear View</button>
+        </div>
+      </div>
+      <div class="log-toolbar" id="stageFilterBar">
+        <div class="tabs">
+          <button class="tab-btn active" data-stage="all">All</button>
+          <button class="tab-btn" data-stage="git">git</button>
+          <button class="tab-btn" data-stage="build">build</button>
+          <button class="tab-btn" data-stage="docker">docker</button>
+          <button class="tab-btn" data-stage="deploy">deploy</button>
+        </div>
+      </div>
+      <div class="terminal" id="logTerminal"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <div>
+          <h2>Deployment History</h2>
+          <div class="subtitle">Click any row to inspect its full stage logs</div>
+        </div>
+      </div>
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Deployment ID</th>
+              <th>Trigger</th>
+              <th>Commit</th>
+              <th>Image Tag</th>
+              <th>Port</th>
+              <th>Mode</th>
+              <th>Duration</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr><td colspan="8" class="empty">No deployments recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const state = {
+      activeDeploymentId: null,
+      logs: [],
+      runtimeLogs: [],
+      selectedContainer: null,
+      logTab: 'pipeline',
+      stageFilter: 'all'
+    };
+
+    const el = (id) => document.getElementById(id);
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function renderStages(dep) {
+      const stages = ['git', 'build', 'docker', 'deploy'];
+      for (const s of stages) {
+        const box = el(`stage-${s}`);
+        const statusEl = el(`status-${s}`);
+        const st = dep?.stages?.[s]?.status || 'pending';
+        box.className = `stage-box ${st}`;
+        statusEl.className = `stage-status status-${st}`;
+        statusEl.textContent = st;
+      }
+      if (dep) {
+        const commitStr = dep.commit?.shortSha ? ` · commit ${dep.commit.shortSha}` : '';
+        const errStr = dep.error ? ` · Error: ${dep.error}` : '';
+        el('activePipelineMeta').textContent = `${dep.id} (${dep.status.toUpperCase()})${commitStr}${errStr}`;
+      }
+    }
+
+    function renderLogs() {
+      const term = el('logTerminal');
+      if (state.logTab === 'runtime') {
+        if (!state.runtimeLogs.length) {
+          term.innerHTML = '<div class="empty">Select "Logs" on a running container to inspect its runtime stdout/stderr.</div>';
+          return;
+        }
+        term.innerHTML = state.runtimeLogs
+          .map((line) => `<div class="log-line">${escapeHtml(line)}</div>`)
+          .join('');
+        term.scrollTop = term.scrollHeight;
+        return;
+      }
+
+      const filtered = state.logs.filter(
+        (l) => state.stageFilter === 'all' || l.stage === state.stageFilter
+      );
+      if (!filtered.length) {
+        term.innerHTML = '<div class="empty">Waiting for pipeline logs...</div>';
+        return;
+      }
+      term.innerHTML = filtered
+        .map((l) => {
+          const time = (l.ts || '').slice(11, 19);
+          const lvlClass = l.level === 'error' ? 'log-error' : l.level === 'warn' ? 'log-warn' : '';
+          return `<div class="log-line"><span class="log-ts">[${escapeHtml(time)}]</span> <span class="log-stage">[${escapeHtml(l.stage)}]</span> <span class="${lvlClass}">${escapeHtml(l.message)}</span></div>`;
+        })
+        .join('');
+      term.scrollTop = term.scrollHeight;
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+        const rt = data.runtime;
+        el('runtimeDot').className = `dot ${rt.available ? 'ok' : 'warn'}`;
+        el('runtimeText').textContent = rt.available
+          ? `Docker Engine v${rt.version}`
+          : `Simulation Mode (${rt.reason || 'Docker offline'})`;
+      } catch {
+        el('runtimeDot').className = 'dot err';
+        el('runtimeText').textContent = 'Control plane offline';
+      }
+    }
+
+    async function loadContainers() {
+      const res = await fetch('/api/containers');
+      const { containers } = await res.json();
+      const list = el('containersList');
+      if (!containers.length) {
+        list.innerHTML = '<div class="empty">No containers deployed yet.</div>';
+        return;
+      }
+
+      list.innerHTML = containers
+        .map((c) => {
+          const isUp = c.status === 'running';
+          const healthClass = c.healthStatus === 'healthy' ? 'healthy' : !isUp ? 'stopped' : '';
+          const modeClass = c.runtimeMode === 'docker' ? 'docker' : 'sim';
+          const url = `http://localhost:${c.hostPort}`;
+          return `
+            <div class="container-item">
+              <div class="container-meta">
+                <div class="container-title">
+                  <span>${escapeHtml(c.containerName)}</span>
+                  <span class="tag ${healthClass}">${escapeHtml(c.healthStatus || c.status)}${c.healthLatencyMs ? ` · ${c.healthLatencyMs}ms` : ''}</span>
+                  <span class="tag ${modeClass}">${escapeHtml(c.runtimeMode)}</span>
+                </div>
+                <div class="mono" style="color: var(--muted);">
+                  Image: ${escapeHtml(c.imageTag || '-')} · ID: ${escapeHtml(c.containerId || '-')} ${c.pid ? `· PID: ${c.pid}` : ''}
+                  ${isUp ? `· Endpoint: <a class="port-link" href="${url}" target="_blank" rel="noreferrer">${url}</a>` : ''}
+                </div>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                ${isUp ? `<a href="${url}" target="_blank" rel="noreferrer"><button type="button" class="btn-outline btn-sm">Open App</button></a>` : ''}
+                <button type="button" class="btn-outline btn-sm" onclick="viewContainerLogs('${escapeHtml(c.containerName)}')">Logs</button>
+                ${isUp ? `<button type="button" class="btn-outline btn-sm" onclick="stopContainer('${escapeHtml(c.containerName)}')">Stop</button>` : ''}
+                <button type="button" class="btn-danger btn-sm" onclick="removeContainer('${escapeHtml(c.containerName)}')">Remove</button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    async function loadDeployments() {
+      const res = await fetch('/api/deployments');
+      const { deployments } = await res.json();
+      const body = el('historyBody');
+
+      if (!deployments.length) {
+        body.innerHTML = '<tr><td colspan="8" class="empty">No deployments recorded yet.</td></tr>';
+        return;
+      }
+
+      if (!state.activeDeploymentId && deployments[0]) {
+        state.activeDeploymentId = deployments[0].id;
+        state.logs = deployments[0].logs || [];
+        renderStages(deployments[0]);
+        renderLogs();
+      }
+
+      body.innerHTML = deployments
+        .map((d) => `
+          <tr class="clickable" onclick="selectDeployment('${escapeHtml(d.id)}')">
+            <td class="mono">${escapeHtml(d.id)}</td>
+            <td>${escapeHtml(d.triggerSource || 'manual')}</td>
+            <td class="mono">${escapeHtml(d.commit?.shortSha || '-')}</td>
+            <td class="mono">${escapeHtml(d.imageTag || '-')}</td>
+            <td class="mono">${escapeHtml(d.hostPort)}</td>
+            <td>${escapeHtml(d.runtimeMode)}</td>
+            <td>${d.durationMs ? `${(d.durationMs / 1000).toFixed(2)}s` : 'running...'}</td>
+            <td><span class="tag ${d.status === 'success' ? 'healthy' : d.status === 'failed' ? 'stopped' : ''}">${escapeHtml(d.status)}</span></td>
+          </tr>
+        `)
+        .join('');
+    }
+
+    window.selectDeployment = async (id) => {
+      const res = await fetch(`/api/deployments/${encodeURIComponent(id)}`);
+      if (!res.ok) return;
+      const { deployment } = await res.json();
+      state.activeDeploymentId = deployment.id;
+      state.logs = deployment.logs || [];
+      switchLogTab('pipeline');
+      renderStages(deployment);
+      renderLogs();
+    };
+
+    window.viewContainerLogs = async (name) => {
+      state.selectedContainer = name;
+      const res = await fetch(`/api/containers/${encodeURIComponent(name)}/logs`);
+      const data = await res.json();
+      state.runtimeLogs = data.logs || [];
+      el('logsSubtitle').textContent = `Runtime logs for ${name} (${data.runtimeMode})`;
+      switchLogTab('runtime');
+    };
+
+    window.stopContainer = async (name) => {
+      await fetch(`/api/containers/${encodeURIComponent(name)}/stop`, { method: 'POST' });
+      await loadContainers();
+    };
+
+    window.removeContainer = async (name) => {
+      await fetch(`/api/containers/${encodeURIComponent(name)}`, { method: 'DELETE' });
+      await loadContainers();
+    };
+
+    function switchLogTab(tab) {
+      state.logTab = tab;
+      el('tabPipelineBtn').classList.toggle('active', tab === 'pipeline');
+      el('tabRuntimeBtn').classList.toggle('active', tab === 'runtime');
+      el('stageFilterBar').style.display = tab === 'pipeline' ? 'flex' : 'none';
+      if (tab === 'pipeline') {
+        el('logsSubtitle').textContent = state.activeDeploymentId
+          ? `Pipeline logs for ${state.activeDeploymentId}`
+          : 'Streaming live deployment output';
+      }
+      renderLogs();
+    }
+
+    el('tabPipelineBtn').addEventListener('click', () => switchLogTab('pipeline'));
+    el('tabRuntimeBtn').addEventListener('click', () => {
+      if (state.selectedContainer) {
+        window.viewContainerLogs(state.selectedContainer);
+      } else {
+        switchLogTab('runtime');
+      }
+    });
+    el('clearLogsBtn').addEventListener('click', () => {
+      if (state.logTab === 'pipeline') state.logs = [];
+      else state.runtimeLogs = [];
+      renderLogs();
+    });
+
+    el('stageFilterBar').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-stage]');
+      if (!btn) return;
+      state.stageFilter = btn.dataset.stage;
+      for (const b of el('stageFilterBar').querySelectorAll('[data-stage]')) {
+        b.classList.toggle('active', b === btn);
+      }
+      renderLogs();
+    });
+
+    el('deployForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        appName: el('appName').value.trim(),
+        repoUrl: el('repoUrl').value.trim(),
+        branch: el('branch').value.trim(),
+        hostPort: Number(el('hostPort').value),
+        containerPort: Number(el('containerPort').value)
+      };
+      const res = await fetch('/api/deploy', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert(data.error || 'Failed to trigger deployment');
+        return;
+      }
+      switchLogTab('pipeline');
+    });
+
+    el('simulatePushBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/git/simulate-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          appName: el('appName').value.trim(),
+          hostPort: Number(el('hostPort').value),
+          autoDeploy: true
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.error || 'Simulated push failed');
+    });
+
+    el('webhookBtn').addEventListener('click', async () => {
+      const res = await fetch('/api/webhook/github', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-GitHub-Event': 'push'
+        },
+        body: JSON.stringify({
+          ref: `refs/heads/${el('branch').value.trim()}`,
+          repository: {
+            name: el('appName').value.trim(),
+            clone_url: el('repoUrl').value.trim()
+          },
+          hostPort: Number(el('hostPort').value)
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) alert(data.error || 'Webhook failed');
+    });
+
+    el('refreshContainersBtn').addEventListener('click', loadContainers);
+
+    function connectSSE() {
+      const evt = new EventSource('/api/events');
+      evt.addEventListener('connected', () => {
+        el('sseDot').className = 'dot ok';
+        el('sseText').textContent = 'Live Stream Connected';
+      });
+      evt.onerror = () => {
+        el('sseDot').className = 'dot warn';
+        el('sseText').textContent = 'Reconnecting stream...';
+      };
+
+      evt.addEventListener('deployment:started', (e) => {
+        const dep = JSON.parse(e.data);
+        state.activeDeploymentId = dep.id;
+        state.logs = [];
+        switchLogTab('pipeline');
+        renderStages(dep);
+        renderLogs();
+        loadDeployments();
+      });
+
+      evt.addEventListener('stage:updated', (e) => {
+        const { deploymentId, stage, state: stageState } = JSON.parse(e.data);
+        if (deploymentId !== state.activeDeploymentId) return;
+        const box = el(`stage-${stage}`);
+        const statusEl = el(`status-${stage}`);
+        box.className = `stage-box ${stageState.status}`;
+        statusEl.className = `stage-status status-${stageState.status}`;
+        statusEl.textContent = stageState.status;
+      });
+
+      evt.addEventListener('log', (e) => {
+        const entry = JSON.parse(e.data);
+        if (entry.deploymentId === state.activeDeploymentId) {
+          state.logs.push(entry);
+          renderLogs();
+        }
+      });
+
+      evt.addEventListener('deployment:finished', (e) => {
+        const dep = JSON.parse(e.data);
+        if (dep.id === state.activeDeploymentId) {
+          renderStages(dep);
+        }
+        loadDeployments();
+        loadContainers();
+      });
+
+      evt.addEventListener('container:updated', () => {
+        loadContainers();
+      });
+    }
+
+    (async () => {
+      await Promise.all([loadHealth(), loadContainers(), loadDeployments()]);
+      connectSSE();
+      setInterval(loadContainers, 10000);
+    })();
+  </script>
+</body>
+</html>

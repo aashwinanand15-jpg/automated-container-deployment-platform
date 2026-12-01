@@ -1,0 +1,13 @@
+services:
+  acdp-control-plane:
+    build: .
+    container_name: acdp-control-plane
+    ports:
+      - "3000:3000"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./data:/app/data
+    environment:
+      - PORT=3000
+      - DEFAULT_APP_PORT=4000
+    restart: unless-stopped

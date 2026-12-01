@@ -1,0 +1,102 @@
+name: ACDP CI/CD Build, Containerize & Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+env:
+  SAMPLE_IMAGE: acdp-sample-app
+  CONTROL_PLANE_IMAGE: acdp-control-plane
+  TEST_PORT: 4050
+
+jobs:
+  build-and-test:
+    name: Stage 1 & 2 - Checkout, Install & Automated Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install Platform Dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run Platform & Sample App Test Suite
+        run: npm run test:all
+
+  containerize-and-deploy:
+    name: Stage 3 & 4 - Docker Build, Health Verification & Deploy
+    needs: build-and-test
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set Short Commit SHA
+        id: meta
+        run: echo "short_sha=$(git rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Build Sample Application Docker Image
+        run: |
+          docker build \
+            -t "${{ env.SAMPLE_IMAGE }}:${{ steps.meta.outputs.short_sha }}" \
+            -t "${{ env.SAMPLE_IMAGE }}:latest" \
+            ./sample-app
+
+      - name: Build ACDP Control Plane Docker Image
+        run: |
+          docker build \
+            -t "${{ env.CONTROL_PLANE_IMAGE }}:${{ steps.meta.outputs.short_sha }}" \
+            -t "${{ env.CONTROL_PLANE_IMAGE }}:latest" \
+            .
+
+      - name: Deploy & Smoke-Test Sample Container
+        run: |
+          docker rm -f acdp-ci-smoke || true
+          docker run -d \
+            --name acdp-ci-smoke \
+            -p "${{ env.TEST_PORT }}:3000" \
+            -e "APP_VERSION=ci-${{ steps.meta.outputs.short_sha }}" \
+            -e "GIT_COMMIT=${{ steps.meta.outputs.short_sha }}" \
+            -e "DEPLOY_MODE=github-actions-ci" \
+            "${{ env.SAMPLE_IMAGE }}:${{ steps.meta.outputs.short_sha }}"
+
+          for i in $(seq 1 10); do
+            if curl -fsS "http://127.0.0.1:${{ env.TEST_PORT }}/health"; then
+              echo ""
+              echo "Container health check PASSED on attempt $i"
+              break
+            fi
+            if [ "$i" -eq 10 ]; then
+              docker logs acdp-ci-smoke
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Capture Container Logs & Cleanup
+        if: always()
+        run: |
+          docker logs acdp-ci-smoke || true
+          docker rm -f acdp-ci-smoke || true
+
+      - name: Write Deployment Summary
+        run: |
+          {
+            echo "### ACDP CI/CD Pipeline Summary"
+            echo "- **Commit:** \`${{ steps.meta.outputs.short_sha }}\`"
+            echo "- **Sample Image:** \`${{ env.SAMPLE_IMAGE }}:${{ steps.meta.outputs.short_sha }}\`"
+            echo "- **Control Plane Image:** \`${{ env.CONTROL_PLANE_IMAGE }}:${{ steps.meta.outputs.short_sha }}\`"
+            echo "- **Health Check:** Verified \`/health\` returns HTTP 200 inside running container"
+          } >> "$GITHUB_STEP_SUMMARY"
